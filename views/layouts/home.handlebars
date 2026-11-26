@@ -1,0 +1,141 @@
+<div class="container py-5">
+    <div class="row mb-4 align-items-center g-3">
+        <div class="col">
+            <h1 class="display-6 fw-bold text-primary mb-1">Buscar Livros</h1>
+            <p class="text-muted mb-0">Pesquise um livro para adicionar à sua biblioteca e gerar um resumo do Cronista.</p>
+        </div>
+        <div class="col-auto d-flex flex-wrap align-items-center gap-2">
+            <span class="text-muted small me-2">Olá, <strong>{{usuario.nome}}</strong></span>
+            {{#if (igual usuario.tipo 'admin')}}
+            <a href="/admin/logs" class="btn btn-dark shadow-sm">Painel Admin</a>
+            {{/if}}
+            <a href="/livros" class="btn btn-primary shadow-sm">Minha Biblioteca</a>
+            <a href="/logout" class="btn btn-outline-danger shadow-sm">Sair</a>
+        </div>
+    </div>
+
+    <div class="busca-hero-card p-4 shadow-sm mb-4">
+        <form id="formBuscaWeb" class="row g-2 align-items-center">
+            <div class="col-md-9">
+                <input type="text" id="termoBusca" class="form-control form-control-lg"
+                    placeholder="Digite o título ou autor do livro..." required>
+            </div>
+            <div class="col-md-3 d-grid">
+                <button type="submit" id="btnBuscarWeb" class="btn btn-primary btn-lg shadow-sm">
+                    Buscar na Web
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <div id="statusBusca" class="text-center py-4 d-none">
+        <div class="spinner-border text-primary mb-2" role="status"></div>
+        <p class="text-muted mb-0">Buscando nos arquivos...</p>
+    </div>
+
+    <div id="mensagemBusca" class="alert alert-secondary text-center d-none"></div>
+
+    <div id="resultados" class="row row-cols-1 row-cols-md-3 g-4"></div>
+</div>
+
+<script>
+    const formBuscaWeb = document.getElementById('formBuscaWeb');
+    const inputTermo = document.getElementById('termoBusca');
+    const btnBuscarWeb = document.getElementById('btnBuscarWeb');
+    const divResultados = document.getElementById('resultados');
+    const statusBusca = document.getElementById('statusBusca');
+    const mensagemBusca = document.getElementById('mensagemBusca');
+
+    function escaparHtml(texto) {
+        return String(texto)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    async function buscarLivros(e) {
+        if (e) e.preventDefault();
+
+        const termo = inputTermo.value.trim();
+        if (!termo) {
+            mensagemBusca.textContent = 'Por favor, digite o nome de um livro.';
+            mensagemBusca.classList.remove('d-none');
+            return;
+        }
+
+        divResultados.innerHTML = '';
+        mensagemBusca.classList.add('d-none');
+        statusBusca.classList.remove('d-none');
+        btnBuscarWeb.disabled = true;
+
+        try {
+            const termoSeguro = encodeURIComponent(termo);
+            const resposta = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${termoSeguro}&key=AIzaSyDEJMKMAM-1paNIKLNnRD9zSsWUQVi_Y6I`);
+            const dados = await resposta.json();
+
+            if (!dados.items || dados.items.length === 0) {
+                mensagemBusca.textContent = 'Nenhum livro encontrado para essa busca.';
+                mensagemBusca.classList.remove('d-none');
+                return;
+            }
+
+            const livros = dados.items.slice(0, 3);
+
+            livros.forEach(item => {
+                const titulo = item.volumeInfo.title || 'Sem título';
+                const autor = item.volumeInfo.authors ? item.volumeInfo.authors[0] : 'Autor desconhecido';
+                let capa = item.volumeInfo.imageLinks?.thumbnail || '';
+                capa = capa.replace('http://', 'https://');
+
+                const tituloSeguro = escaparHtml(titulo);
+                const autorSeguro = escaparHtml(autor);
+                const capaSegura = escaparHtml(capa);
+
+                divResultados.innerHTML += `
+                    <div class="col">
+                        <div class="card h-100 shadow-sm resultado-card">
+                            <div class="card-body d-flex flex-column">
+                                <div class="text-center mb-3">
+                                    ${capa
+                                        ? `<img src="${capaSegura}" alt="Capa de ${tituloSeguro}" class="rounded shadow-sm" style="width: 110px; height: 165px; object-fit: cover;">`
+                                        : `<div class="rounded border d-inline-flex align-items-center justify-content-center text-muted small" style="width: 110px; height: 165px;">Sem capa</div>`
+                                    }
+                                </div>
+                                <h5 class="card-title text-dark mb-1">${tituloSeguro}</h5>
+                                <p class="card-subtitle text-secondary mb-3 small"><strong>Autor:</strong> ${autorSeguro}</p>
+
+                                <form action="/livros/insert" method="POST" class="mt-auto form-salvar-livro">
+                                    <input type="hidden" name="titulo" value="${tituloSeguro}">
+                                    <input type="hidden" name="autor" value="${autorSeguro}">
+                                    <input type="hidden" name="capa_url" value="${capaSegura}">
+                                    <button type="submit" class="btn btn-success w-100 shadow-sm">
+                                        Salvar e Gerar Resumo do Cronista
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            document.querySelectorAll('.form-salvar-livro').forEach(form => {
+                form.addEventListener('submit', () => {
+                    const btn = form.querySelector('button[type="submit"]');
+                    btn.disabled = true;
+                    btn.textContent = 'O Cronista está escrevendo...';
+                });
+            });
+        } catch (erro) {
+            mensagemBusca.textContent = 'Erro ao buscar os livros. Tente novamente.';
+            mensagemBusca.classList.remove('d-none');
+            console.log(erro);
+        } finally {
+            statusBusca.classList.add('d-none');
+            btnBuscarWeb.disabled = false;
+        }
+    }
+
+    formBuscaWeb.addEventListener('submit', buscarLivros);
+</script>

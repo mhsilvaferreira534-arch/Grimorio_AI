@@ -1,0 +1,291 @@
+<div class="container py-5">
+    <div class="row mb-4 align-items-center">
+        <div class="col">
+            <h1 class="display-5 fw-bold text-primary">Minha Biblioteca</h1>
+            <p class="text-muted">Aqui estão os livros que você salvou e os resumos escritos pelo Cronista.</p>
+        </div>
+        <div class="col-auto d-flex flex-wrap align-items-center gap-2">
+            <span class="text-muted small me-2">Olá, <strong>{{usuario.nome}}</strong>. Sou o Cronista e estou a sua disposição</span>
+            <button type="button" id="btnRecomendar" class="btn btn-primary shadow-sm">
+                Recomendar Livros
+            </button>
+            {{#if (igual usuario.tipo 'admin')}}
+            <a href="/admin/logs" class="btn btn-dark shadow-sm">Painel Admin</a>
+            {{/if}}
+            <a href="/" class="btn btn-outline-primary shadow-sm">Voltar para a Busca</a>
+            <a href="/logout" class="btn btn-outline-danger shadow-sm">Sair</a>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-8">
+            <input type="text" id="buscaBiblioteca" class="form-control shadow-sm"
+                placeholder="Filtrar por título ou autor...">
+        </div>
+        <div class="col-md-4">
+            <select id="filtroStatus" class="form-select shadow-sm">
+                <option value="Todos">Todos os status</option>
+                <option value="Quero Ler">Quero Ler</option>
+                <option value="Lendo">Lendo</option>
+                <option value="Lido">Lido</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="row row-cols-1 row-cols-md-2 g-4">
+        {{#each livros}}
+        <div class="col livro-card" data-titulo="{{titulo}}" data-autor="{{autor}}" data-status="{{status}}">
+            <div class="card h-100 shadow-sm border-0 bg-light">
+                <div class="card-body">
+                    {{#if capa_url}}
+                    <img src="{{capa_url}}" alt="Capa de {{titulo}}" class="rounded shadow-sm mb-3"
+                        style="width: 100px; height: 150px; object-fit: cover;">
+                    {{/if}}
+                    <h4 class="card-title text-dark mb-1">{{titulo}}</h4>
+                    <p class="card-subtitle text-secondary mb-3"><strong>Autor:</strong> {{autor}}</p>
+
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <span class="badge {{corStatus status}}">{{status}}</span>
+                        {{#if nota}}
+                        <span class="text-warning fs-5">{{estrelas nota}}</span>
+                        {{else}}
+                        <span class="text-muted small">Sem nota</span>
+                        {{/if}}
+                    </div>
+
+                    <div class="alert alert-info border-start border-info border-4 bg-white shadow-sm mt-3">
+                        <h6 class="text-info-emphasis mb-2">Resumo do Cronista:</h6>
+                        <p class="mb-0" style="font-size: 0.95rem; white-space: pre-line;">{{resumo}}</p>
+                    </div>
+                </div>
+
+                <div
+                    class="card-footer bg-transparent border-0 d-flex flex-wrap justify-content-between align-items-center gap-2 pb-3">
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button"
+                            class="btn btn-outline-dark btn-sm px-3 rounded-pill shadow-sm btn-spoilers">
+                            Spoilers
+                        </button>
+                        <button type="button"
+                            class="btn btn-outline-primary btn-sm px-3 rounded-pill shadow-sm btn-perguntar">
+                            Perguntar à o Cronista
+                        </button>
+                    </div>
+                    <div>
+                        <a href="/livros/edit/{{this.id}}"
+                            class="btn btn-warning btn-sm px-3 rounded-pill shadow-sm me-1">
+                            Editar
+                        </a>
+                        <form action="/livros/delete" method="POST" class="d-inline">
+                            <input type="hidden" name="id" value="{{this.id}}">
+                            <button type="submit" class="btn btn-danger btn-sm px-3 rounded-pill shadow-sm">
+                                Excluir
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{else}}
+        <div class="col-12">
+            <div class="alert alert-warning d-flex align-items-center shadow-sm" role="alert">
+                <span class="fs-4 me-3">⚠️</span>
+                <div>
+                    Você ainda não salvou nenhum livro na biblioteca.
+                </div>
+            </div>
+        </div>
+        {{/each}}
+    </div>
+    <div id="semResultados" class="alert alert-secondary text-center d-none mt-4">
+        Nenhum livro encontrado nesse filtro.
+    </div>
+</div>
+
+<div class="modal fade" id="modalTextoIA" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-primary" id="modalTextoIATitulo">Assistente Cronista</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <div id="modalTextoIALoading" class="text-center py-4 d-none">
+                    <div class="spinner-border text-primary mb-2" role="status"></div>
+                    <p class="text-muted mb-0">Consultando as vozes da minha cabeça...</p>
+                </div>
+                <div id="modalTextoIAConteudo" style="white-space: pre-line; font-size: 0.98rem;"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalPerguntaIA" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold text-primary" id="modalPerguntaIATitulo">Perguntar à o Cronista</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formPerguntaIA" class="mb-3">
+                    <label for="inputPerguntaIA" class="form-label fw-semibold">O que você quer saber sobre esse
+                        livro?</label>
+                    <div class="input-group">
+                        <input type="text" id="inputPerguntaIA" class="form-control"
+                            placeholder="Ex: Tem continuação? Qual a ordem de leitura?" required>
+                        <button type="submit" id="btnEnviarPergunta" class="btn btn-primary px-4">Perguntar</button>
+                    </div>
+                </form>
+
+                <div id="modalPerguntaIALoading" class="text-center py-3 d-none">
+                    <div class="spinner-border text-primary mb-2" role="status"></div>
+                    <p class="text-muted mb-0">Pensando na melhor resposta...</p>
+                </div>
+
+                <div id="modalPerguntaIAResposta" class="alert alert-light border d-none mb-0"
+                    style="white-space: pre-line; font-size: 0.98rem;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const inputBusca = document.getElementById('buscaBiblioteca');
+    const selectStatus = document.getElementById('filtroStatus');
+    const cards = document.querySelectorAll('.livro-card');
+    const msgSemResultados = document.getElementById('semResultados');
+
+    function filtrarLivros() {
+        const termo = inputBusca.value.toLowerCase().trim();
+        const statusEscolhido = selectStatus.value;
+        let visiveis = 0;
+
+        cards.forEach(card => {
+            const titulo = card.dataset.titulo.toLowerCase();
+            const autor = card.dataset.autor.toLowerCase();
+            const status = card.dataset.status;
+
+            const bateTexto = titulo.includes(termo) || autor.includes(termo);
+            const bateStatus = statusEscolhido === 'Todos' || status === statusEscolhido;
+
+            if (bateTexto && bateStatus) {
+                card.classList.remove('d-none');
+                visiveis++;
+            } else {
+                card.classList.add('d-none');
+            }
+        });
+
+        if (cards.length > 0 && visiveis === 0) {
+            msgSemResultados.classList.remove('d-none');
+        } else {
+            msgSemResultados.classList.add('d-none');
+        }
+    }
+
+    inputBusca.addEventListener('input', filtrarLivros);
+    selectStatus.addEventListener('change', filtrarLivros);
+
+    const modalTextoEl = document.getElementById('modalTextoIA');
+    const modalTexto = new bootstrap.Modal(modalTextoEl);
+    const modalTextoTitulo = document.getElementById('modalTextoIATitulo');
+    const modalTextoLoading = document.getElementById('modalTextoIALoading');
+    const modalTextoConteudo = document.getElementById('modalTextoIAConteudo');
+
+    async function abrirModalTextoIA(tituloModal, url, corpo = {}) {
+        modalTextoTitulo.textContent = tituloModal;
+        modalTextoConteudo.textContent = '';
+        modalTextoLoading.classList.remove('d-none');
+        modalTexto.show();
+
+        try {
+            const resp = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(corpo)
+            });
+            const dados = await resp.json();
+            modalTextoConteudo.textContent = resp.ok ? dados.resposta : (dados.erro || 'Erro ao consultar o Cronista.');
+        } catch (err) {
+            modalTextoConteudo.textContent = 'Erro de conexão com o servidor.';
+        } finally {
+            modalTextoLoading.classList.add('d-none');
+        }
+    }
+
+    document.getElementById('btnRecomendar').addEventListener('click', () => {
+        abrirModalTextoIA('Recomendações de Próxima Leitura', '/ia/recomendar');
+    });
+
+    document.querySelectorAll('.btn-spoilers').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const card = btn.closest('.livro-card');
+            const titulo = card.dataset.titulo;
+            const autor = card.dataset.autor;
+            abrirModalTextoIA(`Análise com Spoilers — ${titulo}`, '/ia/spoilers', { titulo, autor });
+        });
+    });
+
+    const modalPerguntaEl = document.getElementById('modalPerguntaIA');
+    const modalPergunta = new bootstrap.Modal(modalPerguntaEl);
+    const modalPerguntaTitulo = document.getElementById('modalPerguntaIATitulo');
+    const formPergunta = document.getElementById('formPerguntaIA');
+    const inputPergunta = document.getElementById('inputPerguntaIA');
+    const btnEnviarPergunta = document.getElementById('btnEnviarPergunta');
+    const modalPerguntaLoading = document.getElementById('modalPerguntaIALoading');
+    const modalPerguntaResposta = document.getElementById('modalPerguntaIAResposta');
+
+    let livroSelecionado = { titulo: '', autor: '' };
+
+    document.querySelectorAll('.btn-perguntar').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const card = btn.closest('.livro-card');
+            livroSelecionado = {
+                titulo: card.dataset.titulo,
+                autor: card.dataset.autor
+            };
+            modalPerguntaTitulo.textContent = `Perguntar à o Cronista — ${livroSelecionado.titulo}`;
+            inputPergunta.value = '';
+            modalPerguntaResposta.classList.add('d-none');
+            modalPerguntaResposta.textContent = '';
+            modalPergunta.show();
+            setTimeout(() => inputPergunta.focus(), 300);
+        });
+    });
+
+    formPergunta.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const pergunta = inputPergunta.value.trim();
+        if (!pergunta) return;
+
+        btnEnviarPergunta.disabled = true;
+        modalPerguntaLoading.classList.remove('d-none');
+        modalPerguntaResposta.classList.add('d-none');
+
+        try {
+            const resp = await fetch('/ia/perguntar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    titulo: livroSelecionado.titulo,
+                    autor: livroSelecionado.autor,
+                    pergunta
+                })
+            });
+            const dados = await resp.json();
+            modalPerguntaResposta.textContent = resp.ok ? dados.resposta : (dados.erro || 'Erro ao consultar o Cronista.');
+            modalPerguntaResposta.classList.remove('d-none');
+        } catch (err) {
+            modalPerguntaResposta.textContent = 'Erro de conexão com o servidor.';
+            modalPerguntaResposta.classList.remove('d-none');
+        } finally {
+            btnEnviarPergunta.disabled = false;
+            modalPerguntaLoading.classList.add('d-none');
+        }
+    });
+</script>
